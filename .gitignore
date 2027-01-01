@@ -11,3 +11,9 @@ captures/
 # Python
 __pycache__/
 *.pyc
+
+# Signing keys and their passwords: never commit (kept in C:\Users\Micha\AndroidKeys)
+*.jks
+*.keystore
+keystore.properties
+signing.properties
