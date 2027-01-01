@@ -4,8 +4,8 @@
 
     <!-- titles -->
     <!-- product name: not localized -->
-    <string name="app_name">FillUp Bio</string>
-    <string name="title_activity_main">FillUp Bio</string>
+    <string name="app_name">Waste Oil MPG &amp; Savings</string>
+    <string name="title_activity_main">Waste Oil MPG &amp; Savings</string>
     <string name="title_activity_gas_log_list">Logbuch</string>
     <string name="title_activity_get_gas">Tanken</string>
     <string name="title_activity_plot">Diagramme</string>

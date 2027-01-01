@@ -1,5 +1,5 @@
-FillUp Bio - Dual Fuel Mileage Log
-==============================================
+Waste Oil MPG & Savings (formerly FillUp Bio) - Dual Fuel Mileage Log
+==================================================================
 
 An Android application to calculate and track fuel economy, extended for
 PA Biodiesel Supply customers who run waste oil diesel systems alongside

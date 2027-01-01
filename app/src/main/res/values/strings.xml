@@ -4,8 +4,8 @@
 
     <!-- titles -->
     <!-- Launcher name. Kept short so it is not truncated under the icon. -->
-    <string name="app_name">FillUp Bio</string>
-    <string name="title_activity_main">FillUp Bio</string>
+    <string name="app_name">Waste Oil MPG &amp; Savings</string>
+    <string name="title_activity_main">Waste Oil MPG &amp; Savings</string>
     <string name="title_activity_gas_log_list">Fuel Log</string>
     <string name="title_activity_get_gas">Add Fuel</string>
     <string name="title_activity_plot">Plots</string>
@@ -393,7 +393,7 @@
     <string name="card_price_pump_label">%1$s at the pump</string>
     <string name="card_footer">PA Biodiesel Supply</string>
     <string name="card_cta">Get your system at %1$s</string>
-    <string name="card_caption">I saved %1$s running my %2$s on waste oil fuel (%3$s). Tracked with FillUp Bio from PA Biodiesel Supply. Get your system at %4$s</string>
+    <string name="card_caption">I saved %1$s running my %2$s on waste oil fuel (%3$s). Tracked with Waste Oil MPG &amp; Savings from PA Biodiesel Supply. Get your system at %4$s</string>
     <string name="card_caption_clip_label">Savings caption</string>
     <string name="toast_caption_copied">Caption copied. Paste it into your post.</string>
     <string name="toast_card_no_pump_price">Record the cost of a Pump Diesel fill-up to share savings.</string>
