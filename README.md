@@ -1,4 +1,4 @@
-Waste Oil MPG & Savings (formerly FillUp Bio) - Dual Fuel Mileage Log
+Waste Oil MPG & Savings - Dual Fuel Mileage Log
 ==================================================================
 
 An Android application to calculate and track fuel economy, extended for
