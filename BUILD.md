@@ -49,8 +49,9 @@ Google Play takes an Android App Bundle (`.aab`) signed with the **upload key**,
 with its own app signing key (Play App Signing, required for new apps).
 
 The keystore and its passwords never go into git (`.gitignore` blocks `*.jks`
-and `keystore.properties`). Create `keystore.properties` in the project root,
-next to `settings.gradle`:
+and `keystore.properties`), and should not go into a synced folder either: the
+ThinkBook copy of this project is in OneDrive. So the passwords live next to
+the key, in `C:\Users\Micha\AndroidKeys\keystore.properties`:
 
 ```properties
 storeFile=C:/Users/Micha/AndroidKeys/waste-oil-mpg-release.jks
@@ -59,8 +60,16 @@ keyAlias=...
 keyPassword=...
 ```
 
-Use forward slashes in `storeFile`. Without this file, release builds come out
-unsigned and debug builds are unaffected.
+and one line in `C:\Users\Micha\.gradle\gradle.properties` (outside the
+project) tells the build where it is:
+
+```properties
+keystoreProperties=C:/Users/Micha/AndroidKeys/keystore.properties
+```
+
+Use forward slashes in both. A `keystore.properties` in the project root also
+works, for machines where the project is not in a synced folder. Without
+either, release builds come out unsigned and debug builds are unaffected.
 
 ```bash
 ./gradlew bundleRelease

@@ -23,11 +23,14 @@ android {
         versionName "1.9.1"
     }
 
-    // Release signing. The keystore and its passwords stay on the build machine:
-    // keystore.properties (project root, git-ignored) names them. Without that
-    // file, release builds come out unsigned and debug builds are unaffected.
-    // See BUILD.md, "Signed release build".
-    def keystorePropertiesFile = rootProject.file('keystore.properties')
+    // Release signing. The keystore and its passwords stay on the build machine,
+    // named by a keystore.properties file: the one at the path in the Gradle
+    // property keystoreProperties (set in ~/.gradle/gradle.properties, so it can
+    // live outside a synced folder), else the project root's (git-ignored).
+    // Without either, release builds come out unsigned; debug builds are
+    // unaffected. See BUILD.md, "Signed release build".
+    def keystorePropertiesFile = project.hasProperty('keystoreProperties') ?
+            file(project.property('keystoreProperties')) : rootProject.file('keystore.properties')
     if (keystorePropertiesFile.exists()) {
         def keystoreProperties = new Properties()
         keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
