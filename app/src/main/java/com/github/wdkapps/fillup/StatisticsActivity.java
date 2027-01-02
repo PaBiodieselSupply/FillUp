@@ -24,16 +24,13 @@ import java.io.FileOutputStream;
 import java.io.PrintStream;
 import java.util.List;
 
-import android.Manifest;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.preference.PreferenceManager;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener;
-import android.content.pm.PackageManager;
 import android.util.Log;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -75,9 +72,6 @@ public class StatisticsActivity extends Activity implements OnSharedPreferenceCh
 	/// the report
 	private HtmlData report;
 
-	/// request code for the runtime external storage permission request
-	private static final int REQUEST_STORAGE_PERMISSION = 100;
-	
     /**
      * DESCRIPTION:
      * Called when the Activity is created.
@@ -120,13 +114,7 @@ public class StatisticsActivity extends Activity implements OnSharedPreferenceCh
 		findViewById(R.id.buttonShareStats).setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View view) {
-				if (!ensureStoragePermission()) return;
-				if (ExternalStorage.isWritable()) {
-					shareReport();
-				} else {
-					Utilities.toast(StatisticsActivity.this,
-							getString(R.string.toast_external_storage_not_writable));
-				}
+				shareReport();
 			}
 		});
     	webview.getSettings().setDefaultTextEncodingName("utf-8");
@@ -192,12 +180,7 @@ public class StatisticsActivity extends Activity implements OnSharedPreferenceCh
     	switch (item.getItemId()) {
 
     	case R.id.itemShare:
-    		if (!ensureStoragePermission()) return true;
-    	   	if (ExternalStorage.isWritable()) {
-    	   		shareReport();
-        	} else {
-        		Utilities.toast(this,getString(R.string.toast_external_storage_not_writable));
-        	}
+    		shareReport();
     		return true;
     		
     	case R.id.itemSettings:
@@ -210,53 +193,6 @@ public class StatisticsActivity extends Activity implements OnSharedPreferenceCh
     	}
     }
     
-    /**
-     * DESCRIPTION:
-     * Ensures that the app holds the external storage permission required to write
-     * the shared report file.
-     *
-     * The permission is declared in the manifest, but as of API 23 that is no longer
-     * sufficient - it must also be granted at runtime, or createReportFile() fails
-     * inside its catch-all and the user only sees a generic error.
-     *
-     * @return true if the permission is already held and the caller may proceed.
-     */
-    private boolean ensureStoragePermission() {
-
-    	// permissions are granted at install time below API 23
-    	if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
-
-    	if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-    			== PackageManager.PERMISSION_GRANTED) {
-    		return true;
-    	}
-
-    	requestPermissions(new String[] {Manifest.permission.WRITE_EXTERNAL_STORAGE},
-    			REQUEST_STORAGE_PERMISSION);
-
-    	return false;
-    }
-
-    /**
-     * DESCRIPTION:
-     * Called when the user responds to a runtime permission request.
-     * @see android.app.Activity#onRequestPermissionsResult(int, java.lang.String[], int[])
-     */
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
-
-    	super.onRequestPermissionsResult(requestCode, permissions, results);
-
-    	if (requestCode != REQUEST_STORAGE_PERMISSION) return;
-
-    	boolean granted = (results.length > 0) && (results[0] == PackageManager.PERMISSION_GRANTED);
-    	if (granted) {
-    		shareReport();
-    	} else {
-    		Utilities.toast(this,getString(R.string.toast_external_storage_not_writable));
-    	}
-    }
-
     /**
      * DESCRIPTION:
      * Draws the savings card for this vehicle and the selected date range and
@@ -304,12 +240,15 @@ public class StatisticsActivity extends Activity implements OnSharedPreferenceCh
      */
     protected File getReportFile() {
     	
-    	// get path to external storage directory 
-    	File dir = ExternalStorage.getPublicDownloadDirectory();
+    	// written to the app's private cache and shared through the FileProvider
+    	// (res/xml/file_paths.xml), so no storage permission is needed
+    	File dir = new File(getCacheDir(), "share");
+    	dir.mkdirs();
     	
-    	// export file is named after vehicle and stored in external storage directory
+    	// report file is named after the vehicle
     	String format = getString(R.string.stats_report_filename);
-    	String file = String.format(App.getLocale(),format,vehicle.getName());
+    	String file = String.format(App.getLocale(),format,
+    			vehicle.getName().replace('/','_').replace('\\','_'));
     	return new File(dir,file);
     }
     
@@ -345,9 +284,8 @@ public class StatisticsActivity extends Activity implements OnSharedPreferenceCh
 	
     	if (!createReportFile(file)) {
     		Utilities.toast(this,getString(R.string.toast_create_report_failed));
+    		return;
     	}
-
-		Utilities.toast(this, file.getAbsolutePath());
 
 		// NOTE: Uri.fromFile() throws FileUriExposedException at targetSdk >= 24.
 		// The file must be handed to the share target through a FileProvider

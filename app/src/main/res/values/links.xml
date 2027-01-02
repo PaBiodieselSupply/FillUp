@@ -26,6 +26,11 @@
     <string name="link_parts" translatable="false">https://pabiodieselsupply.com/app/parts</string>
     <string name="link_contact" translatable="false">https://pabiodieselsupply.com/app/contact</string>
 
+    <!-- The app's privacy policy, required by Google Play both here and on the
+         store listing. Unlike the links above, this is the page itself, not a
+         redirect: Play checks that the listed address is a public web page. -->
+    <string name="link_privacy" translatable="false">https://pabiodieselsupply.com/app/privacy</string>
+
     <!-- web address as printed on the savings card and in its caption -->
     <string name="link_website_display" translatable="false">pabiodieselsupply.com</string>
 

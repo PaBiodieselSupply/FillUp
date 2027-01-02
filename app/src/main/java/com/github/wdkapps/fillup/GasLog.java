@@ -21,10 +21,10 @@ package com.github.wdkapps.fillup;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Date;
@@ -929,10 +929,10 @@ public class GasLog {
      * DESCRIPTION:
      * Copies all existing log data for a specific vehicle to an ASCII CSV file.
      * @param vehicle - the Vehicle to export data for.
-     * @param file - the ASCII CSV file to create.
+     * @param file - where to write the CSV data (closed on return).
      * @return boolean flag indicating success/failure (true=success)
      */
-    public boolean exportData(Vehicle vehicle, File file) {
+    public boolean exportData(Vehicle vehicle, OutputStream file) {
     	
     	final String tag = TAG+".exportData()";
     	
@@ -942,11 +942,11 @@ public class GasLog {
     	
     	PrintStream out = null;
     	try {
-    		out = new PrintStream(new FileOutputStream(file));
+    		out = new PrintStream(file);
     		for (GasRecord record : list) {
     			out.println(record.toStringCSV());
     		}
-    		status = true;
+    		status = !out.checkError();
     	} catch(Throwable t) {
     		Log.e(tag,"export failed",t);
     	} finally {

@@ -83,9 +83,9 @@ This works with the debug build only (`run-as`).
 ### Option B: by hand (tests the import and the forms)
 
 1. Add vehicles **Test Truck** (tank 34), **Test Tractor** (20) and **Test Van** (26).
-2. For each one, select it, then **⋮ → Import → Cloud storage** and pick its CSV
-   from Downloads. If a newly copied file doesn't show up, open the picker's
-   menu (☰), tap the phone's name, and browse into **Download**.
+2. For each one, select it, then **⋮ → Import** and pick its CSV from
+   Downloads in the file picker. If a newly copied file doesn't show up, open
+   the picker's menu (☰), tap the phone's name, and browse into **Download**.
 3. Type the 20 batches from the **Fuel Production Log** section of
    [EXPECTED.md](EXPECTED.md) with **Add Centrifuge Batch**.
 
@@ -100,9 +100,11 @@ last decimal place where a value lands exactly on a half (for example
 $255.87 ÷ 6 = $42.645 shows as $42.64). Anything bigger is a bug.
 
 The range buttons count back from **the current month**. EXPECTED.md was
-generated for **21 Nov 2026**. If you test in a later month, regenerate it
-for the day you test on. The data stays the same; only the expected figures
-for each range change:
+generated for **21 Nov 2026**. If you test in a later month, regenerate for
+the day you test on. This rebuilds the **whole set** (the CSVs, the database
+and the expected figures), because the history is dated relative to the test
+day so that every range button has data. Load the regenerated files, not
+older copies:
 
 ```powershell
 python generate_test_data.py --today 2026-12-05
@@ -126,3 +128,27 @@ python device-checks\logcheck.py
 
 Results on 21 Nov 2026: **1,385 of 1,386 statistics checks** and **all 92 log
 rows** matched. The one difference is the $42.645 half-cent tie above.
+
+CSV round trip (signed release build)
+-------------------------------------
+
+Run this on the phone with the signed release build before anything goes to
+Google Play, and again on the copy installed from Play. It checks that export
+and import work through the system file picker (targetSdk 36) without
+changing any figure. No USB checks: those need the debug build.
+
+1. On the ThinkBook, regenerate the test set for today (see "Checking it"
+   above) and copy `FillUp Bio Test - Truck.csv` to the phone's Download folder.
+2. Add vehicle **Test Truck** (tank 34) and **⋮ → Import** that CSV.
+3. Open **Statistics**, press **All**, and compare with the Test Truck
+   "All data" section of EXPECTED.md.
+4. Add one real fill-up to Test Truck.
+5. **⋮ → Export**. The "save as" picker opens with `Test Truck.csv`; save it to
+   Downloads (or Google Drive, so it can be compared with the original on a
+   computer). Say yes to sharing if you want to test that too.
+6. Add vehicle **Round Trip** (tank 34) and **⋮ → Import** the file just saved.
+7. Pass if the Round Trip log has the same rows as Test Truck (one more than
+   the imported CSV) and its Statistics match Test Truck's on every range
+   button. The exported file should hold the original CSV's rows plus one.
+   Its MPG column is recalculated by the app on export, so compare dates,
+   odometer, gallons, cost, notes and fuel type rather than the whole line.

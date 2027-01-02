@@ -408,6 +408,7 @@
     <string name="resources_video_vault">Video Vault</string>
     <string name="resources_parts">Parts</string>
     <string name="resources_contact">Contact Us</string>
+    <string name="resources_privacy">Privacy Policy</string>
     <string name="toast_no_browser">No app found to open this link.</string>
 
 </resources>

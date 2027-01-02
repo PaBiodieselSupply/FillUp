@@ -1,14 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <!--
-        Exports are written to ExternalStorage.getPublicDownloadDirectory(), which
-        lives on external storage. This grants the share target read access to it.
+        Everything the app shares is written to its private cache first: the CSV
+        export copy (MainActivity), the statistics report (StatisticsActivity)
+        and the savings card (SavingsCard).
     -->
-    <external-path
-        name="external"
-        path="." />
-
-    <!-- the shareable savings card is drawn into the app's private cache -->
     <cache-path
         name="share"
         path="share/" />

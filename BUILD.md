@@ -4,12 +4,14 @@ Building FillUp Bio
 Prerequisites
 -------------
 
-+ **JDK 17** — required by Android Gradle Plugin 8.x. Newer JDKs are not
-  guaranteed to work with AGP 8.5.
-+ **Android SDK** with platform 34 installed, and `ANDROID_HOME` (or
++ **JDK 17 or newer** — required by Android Gradle Plugin 8.13. Verified
+  with JDK 21.
++ **Android SDK** with platform 36 installed, and `ANDROID_HOME` (or
   `ANDROID_SDK_ROOT`) pointing at it. Installing Android Studio is the easiest
-  way to get this.
-+ **Gradle 8.7** on your PATH *for the first build only* — see below.
+  way to get this. If build-tools are missing, Gradle downloads them itself.
++ **Gradle 8.14.3** on your PATH *for the first build only* — see below.
+  A wrapper generated earlier for 8.7 needs nothing: it reads
+  `gradle-wrapper.properties` and fetches 8.14.3 on its next run.
 
 The Gradle wrapper JAR is not in this repository
 ------------------------------------------------
@@ -21,7 +23,7 @@ generated on the machine this port was written on.
 Generate them once, from the project root:
 
 ```bash
-gradle wrapper --gradle-version 8.7
+gradle wrapper --gradle-version 8.14.3
 ```
 
 After that, use `./gradlew` (or `gradlew.bat`) as normal and Gradle need not be
@@ -39,6 +41,53 @@ Building
 
 The APK lands in `app/build/outputs/apk/debug/`.
 
+Signed release build
+--------------------
+
+Google Play takes an Android App Bundle (`.aab`) signed with the **upload key**,
+`waste-oil-mpg-release.jks`. Google then re-signs what it delivers to phones
+with its own app signing key (Play App Signing, required for new apps).
+
+The keystore and its passwords never go into git (`.gitignore` blocks `*.jks`
+and `keystore.properties`). Create `keystore.properties` in the project root,
+next to `settings.gradle`:
+
+```properties
+storeFile=C:/Users/Micha/AndroidKeys/waste-oil-mpg-release.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+Use forward slashes in `storeFile`. Without this file, release builds come out
+unsigned and debug builds are unaffected.
+
+```bash
+./gradlew bundleRelease
+```
+
+gives `app/build/outputs/bundle/release/app-release.aab`, for Play.
+
+```bash
+./gradlew assembleRelease
+```
+
+gives `app/build/outputs/apk/release/app-release.apk`, for installing on a
+phone directly before uploading anything.
+
+Three things about signatures that cost data if missed:
+
++ Android refuses to install a build over one signed with a different key.
+  Going from a debug build to a release build, or from a release APK you
+  installed yourself to the copy from Google Play (signed by Google's key),
+  means **uninstalling first, which deletes the app's data**. Export every
+  vehicle's CSV before uninstalling.
++ Google requires the upload key to be valid until at least 22 October 2033.
+  Check with `keytool -list -v -keystore waste-oil-mpg-release.jks` ("Valid
+  until").
++ If the upload key is lost, Google can reset it from the Play Console. The app
+  signing key is held by Google and cannot be lost.
+
 Notable build configuration
 ---------------------------
 
@@ -51,13 +100,28 @@ used as a `switch` case label. This codebase has 8 switch statements over `R.id`
 covering 32 case labels. Removing this line means rewriting all of them as
 if/else chains.
 
-**`targetSdk 29` plus `android:requestLegacyExternalStorage="true"`.**
-This opts the app out of scoped storage, which is what keeps CSV export,
-`FileSelectionActivity`'s file browser and `ExternalStorage.getPublicDownloadDirectory()`
-working unchanged. The app installs fine on Android 14/15 but **cannot be
-published to the Google Play Store**, which requires targetSdk 34+. Raising it
-means deleting `FileSelectionActivity` and rewriting CSV import/export onto the
-Storage Access Framework and MediaStore — budget that as its own piece of work.
+**`targetSdk 36`.** Google Play has required API 36 for new apps and updates
+since 31 August 2026 (https://developer.android.com/google/play/requirements/target-sdk).
+Earlier builds targeted 29 to keep legacy storage; version 1.9.1 replaced that:
+
++ **No storage permissions.** CSV export opens the system "save as" picker
+  (`ACTION_CREATE_DOCUMENT`) and import opens the system file picker
+  (`ACTION_GET_CONTENT`), which covers Downloads and cloud apps. The old
+  built-in file browser (`FileSelectionActivity`) and the "internal or cloud"
+  choice are gone. Anything shared (CSV copy, statistics report, savings card)
+  is written to the app's cache and handed out through the FileProvider.
++ **Edge-to-edge.** From API 35 the app is drawn behind the status and
+  navigation bars, with no opt-out at API 36. `EdgeToEdge` (registered in
+  `App`) pads every Activity's content by the system insets, so the 2014
+  layouts did not need editing.
++ **Back button.** At API 36 Android stops delivering `KEYCODE_BACK`, which
+  `HtmlViewerActivity` uses to go back a page. The manifest sets
+  `android:enableOnBackInvokedCallback="false"` to keep the old behaviour.
+  Google calls this opt-out temporary; when it is removed, move that code to
+  `OnBackInvokedCallback`.
+
+Play raises the required level every year, about a year after each Android
+release, so expect to raise this again in 2027.
 
 **`applicationId "com.pabiodiesel.fillup"`.**
 The Java package is still `com.github.wdkapps.fillup` (kept for Apache 2.0
@@ -95,4 +159,5 @@ records. That behavior predates this fork and has been left alone, but a
 best-effort copy of the database file is now made to `gaslog.db.bak` in the
 app's private data directory before an upgrade is attempted.
 
-There is no automated test coverage anywhere in this project.
+There is no automated unit test coverage in this project. The device checks in
+`test-data/` exercise the statistics and log screens on a phone.

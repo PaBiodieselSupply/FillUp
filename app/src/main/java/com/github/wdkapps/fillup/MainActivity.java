@@ -21,22 +21,20 @@ package com.github.wdkapps.fillup;
 
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.LinkedList;
 import java.util.List;
 
-import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.preference.PreferenceManager;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -63,23 +61,11 @@ public class MainActivity
 extends Activity 
 implements VehicleDialog.Listener,
 	ConfirmationDialog.Listener,
-	StorageSelectionDialog.Listener,
 	View.OnClickListener {
 
 	/// the gas log
 	private GasLog gaslog;
 
-	/// request code for the runtime external storage permission request
-	private static final int REQUEST_STORAGE_PERMISSION = 100;
-
-	/// actions that require external storage permission
-	private static final int PENDING_NONE = 0;
-	private static final int PENDING_EXPORT = 1;
-	private static final int PENDING_IMPORT_INTERNAL = 2;
-
-	/// the action to perform once the user grants storage permission
-	private int pendingStorageAction = PENDING_NONE;
-	
 	/// a list of vehicles from the log
 	private List<Vehicle> vehicles;
 	
@@ -226,15 +212,13 @@ implements VehicleDialog.Listener,
 
     	case R.id.itemImport:
     		if (getSelectedVehicle() != null) {
-    			showDialog(DIALOG_SELECT_STORAGE_LOCATION_ID);
+    			showImportFileChooser();
     		}
     		return true;
 
     	case R.id.itemExport:
     		if (getSelectedVehicle() == null) return true;
-    		if (ensureStoragePermission(PENDING_EXPORT)) {
-    			startExport();
-    		}
+    		startExport();
     		return true;
 
     	case R.id.itemHelp:
@@ -481,13 +465,16 @@ implements VehicleDialog.Listener,
     	// one entry per row: label, icon, web address
     	final int[] labels = {
     			R.string.resources_ultimate_force, R.string.resources_video_vault,
-    			R.string.resources_parts, R.string.resources_contact };
+    			R.string.resources_parts, R.string.resources_contact,
+    			R.string.resources_privacy };
     	final int[] icons = {
     			R.drawable.ic_centrifuge, R.drawable.ic_video_vault,
-    			R.drawable.ic_shopping_cart, R.drawable.ic_email };
+    			R.drawable.ic_shopping_cart, R.drawable.ic_email,
+    			R.drawable.ic_info };
     	final int[] links = {
     			R.string.link_ultimate_force, R.string.link_video_vault,
-    			R.string.link_parts, R.string.link_contact };
+    			R.string.link_parts, R.string.link_contact,
+    			R.string.link_privacy };
 
     	BaseAdapter adapter = new BaseAdapter() {
     		@Override public int getCount() { return labels.length; }
@@ -672,8 +659,6 @@ implements VehicleDialog.Listener,
     protected static final int DIALOG_SHOW_CALCULATION_ID = 4;
     protected static final int DIALOG_SHOW_ESTIMATE_ID = 5;
     protected static final int DIALOG_TANK_NEVER_FILLED_ID = 6;
-    protected static final int DIALOG_SELECT_STORAGE_LOCATION_ID = 7;
-    protected static final int DIALOG_CONFIRM_EXPORT_OVERWRITE_ID = 8;
     protected static final int DIALOG_CONFIRM_EXPORT_SHARE_ID = 9;
 
     /**
@@ -715,18 +700,6 @@ implements VehicleDialog.Listener,
         case DIALOG_TANK_NEVER_FILLED_ID:
    			dialog = TankNeverFilledDialog.create(this,id);
             break;
-
-        case DIALOG_SELECT_STORAGE_LOCATION_ID:
-        	dialog = StorageSelectionDialog.create(this,this,id);
-        	break;
-
-        case DIALOG_CONFIRM_EXPORT_OVERWRITE_ID:
-        	title = getString(R.string.title_confirm_export_overwrite_dialog);
-        	message = String.format(App.getLocale(),
-        			getString(R.string.message_confirm_export_overwrite_dialog),
-        			getExportFile().getAbsolutePath());
-        	dialog = ConfirmationDialog.create(this,this,id,title,message);
-        	break;
 
         case DIALOG_CONFIRM_EXPORT_SHARE_ID:
         	title = getString(R.string.title_confirm_export_share_dialog);
@@ -789,10 +762,6 @@ implements VehicleDialog.Listener,
 			deleteVehicle();
 			break;
 
-		case DIALOG_CONFIRM_EXPORT_OVERWRITE_ID:
-			exportData();
-			break;
-
 		case DIALOG_CONFIRM_EXPORT_SHARE_ID:
 			shareExportFile();
 			break;
@@ -802,47 +771,22 @@ implements VehicleDialog.Listener,
 		}
 	}
 
-	/**
-	 * DESCRIPTION:
-	 * Called when the user chooses where to import a CSV file from.
-	 * @see com.github.wdkapps.fillup.StorageSelectionDialog.Listener#onStorageSelectionDialogResponse(int, com.github.wdkapps.fillup.StorageSelectionDialog.Result, java.lang.String)
-	 */
-	@Override
-	public void onStorageSelectionDialogResponse(int id, StorageSelectionDialog.Result result, String value) {
-
-		removeDialog(id);
-
-		if (result == StorageSelectionDialog.Result.RESULT_CANCEL) {
-			Utilities.toast(this,getString(R.string.toast_canceled));
-			return;
-		}
-
-		if (id != DIALOG_SELECT_STORAGE_LOCATION_ID) {
-			Utilities.toast(this,"Invalid dialog id.");
-			return;
-		}
-
-		if (value.equals("cloud")) {
-			showCloudStorageChooser();
-		} else {
-			showInternalStorageChooser();
-		}
-	}
-
     /**
      * DESCRIPTION:
-     * Return the name and path to a file for exporting log data.
-     * @return the File.
+     * Returns the suggested name for a vehicle's CSV export file.
+     * @return the file name, e.g. "Test Truck.csv".
      */
-    protected File getExportFile() {
-    	File dir = ExternalStorage.getPublicDownloadDirectory();
-    	return new File(dir, selectedVehicle.getName() + ".csv");
+    protected String getExportFileName() {
+    	// "/" is not allowed in a file name; the user can still rename it in the picker
+    	return selectedVehicle.getName().replace('/','_').replace('\\','_') + ".csv";
     }
 
     /**
      * DESCRIPTION:
-     * Determines whether the export file already exists, and either asks the user
-     * to confirm overwriting it or exports immediately.
+     * Asks the user where to save the CSV export, using the system file picker
+     * (Storage Access Framework). The picker handles an existing file of the same
+     * name itself, so no overwrite confirmation is needed here. No storage
+     * permission is required.
      */
     protected void startExport() {
 
@@ -851,29 +795,34 @@ implements VehicleDialog.Listener,
     		return;
     	}
 
-    	if (getExportFile().exists()) {
-    		showDialog(DIALOG_CONFIRM_EXPORT_OVERWRITE_ID);
-    	} else {
-    		exportData();
+    	try {
+    		Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+    		intent.addCategory(Intent.CATEGORY_OPENABLE);
+    		intent.setType("text/csv");
+    		intent.putExtra(Intent.EXTRA_TITLE, getExportFileName());
+    		startActivityForResult(intent,CHOOSE_EXPORT_FILE);
+    	} catch (ActivityNotFoundException ex) {
+    		Utilities.toast(this,getString(R.string.toast_activity_not_found));
     	}
     }
 
     /**
      * DESCRIPTION:
-     * Exports data for the selected vehicle to an ASCII CSV file.
+     * Exports data for the selected vehicle to the CSV file the user chose.
+     * @param uri - the document returned by the file picker.
      */
-    protected void exportData() {
+    protected void exportData(Uri uri) {
 
-    	if (!ExternalStorage.isWritable()) {
-    		Utilities.toast(this,getString(R.string.toast_external_storage_not_writable));
-    		return;
+    	OutputStream out;
+    	try {
+    		// "wt" = write and truncate, in case the user picked an existing file
+    		out = getContentResolver().openOutputStream(uri,"wt");
+    	} catch (Exception e) {
+    		out = null;
     	}
 
-    	File file = getExportFile();
-
-    	if (gaslog.exportData(selectedVehicle,file)) {
+    	if ((out != null) && gaslog.exportData(selectedVehicle,out)) {
     		Utilities.toast(this,getString(R.string.toast_export_complete));
-    		Utilities.toast(this,file.getAbsolutePath());
     		showDialog(DIALOG_CONFIRM_EXPORT_SHARE_ID);
     	} else {
     		Utilities.toast(this,getString(R.string.toast_export_failed));
@@ -882,17 +831,24 @@ implements VehicleDialog.Listener,
 
     /**
      * DESCRIPTION:
-     * Offers the exported CSV file to another application.
+     * Offers the selected vehicle's CSV data to another application. A fresh
+     * copy is written to the app's private cache and shared through the
+     * FileProvider (res/xml/file_paths.xml), so sharing does not depend on
+     * where the user saved the export.
      */
     protected void shareExportFile() {
 
-    	File file = getExportFile();
-
-    	// NOTE: Uri.fromFile() throws FileUriExposedException at targetSdk >= 24.
     	Uri uri;
+    	File file;
     	try {
+    		File dir = new File(getCacheDir(), "share");
+    		dir.mkdirs();
+    		file = new File(dir, getExportFileName());
+    		if (!gaslog.exportData(selectedVehicle, new FileOutputStream(file))) {
+    			throw new java.io.IOException("export failed");
+    		}
     		uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", file);
-    	} catch (IllegalArgumentException e) {
+    	} catch (Exception e) {
     		Utilities.toast(this,getString(R.string.toast_failed));
     		return;
     	}
@@ -908,40 +864,19 @@ implements VehicleDialog.Listener,
 
     /**
      * DESCRIPTION:
-     * Allow the user to select a file to import using an installed cloud application.
+     * Allow the user to select a CSV file to import with the system file picker,
+     * which covers the phone's own storage (Downloads) and installed cloud apps.
      */
-    private void showCloudStorageChooser() {
+    private void showImportFileChooser() {
         try {
             Intent target = new Intent(Intent.ACTION_GET_CONTENT);
             // text/csv would be better, but Google Drive needs */* to allow selection
             target.setType("*/*");
             target.addCategory(Intent.CATEGORY_OPENABLE);
             startActivityForResult(target,CHOOSE_IMPORT_FILE);
-        } catch (android.content.ActivityNotFoundException ex) {
+        } catch (ActivityNotFoundException ex) {
     		Utilities.toast(this,getString(R.string.toast_activity_not_found));
         }
-    }
-
-    /**
-     * DESCRIPTION:
-     * Allow the user to select a file to import from internal storage.
-     */
-    private void showInternalStorageChooser() {
-
-    	if (!ensureStoragePermission(PENDING_IMPORT_INTERNAL)) return;
-
-    	if (!ExternalStorage.isReadable()) {
-    		Utilities.toast(this,getString(R.string.toast_external_storage_not_readable));
-    		return;
-    	}
-
-    	Intent intent = new Intent(this, FileSelectionActivity.class);
-    	File root = Environment.getExternalStorageDirectory();
-    	File path = Environment.getExternalStoragePublicDirectory(DOWNLOAD_SERVICE);
-    	intent.putExtra(FileSelectionActivity.ROOT,root.getAbsolutePath());
-    	intent.putExtra(FileSelectionActivity.PATH,path.getAbsolutePath());
-    	intent.putExtra(FileSelectionActivity.EXT,".csv");
-    	startActivityForResult(intent,CHOOSE_IMPORT_FILE);
     }
 
     /**
@@ -965,65 +900,6 @@ implements VehicleDialog.Listener,
     	}
 
 		Utilities.toast(this,getString(R.string.toast_import_complete));
-    }
-
-    /**
-     * DESCRIPTION:
-     * Ensures that the app holds the external storage permission required to read
-     * and write CSV files. Declared in the manifest is not sufficient from API 23.
-     * @param pendingAction - the action to perform once permission is granted.
-     * @return true if the permission is already held and the caller may proceed.
-     */
-    private boolean ensureStoragePermission(int pendingAction) {
-
-    	// permissions are granted at install time below API 23
-    	if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
-
-    	if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-    			== PackageManager.PERMISSION_GRANTED) {
-    		return true;
-    	}
-
-    	pendingStorageAction = pendingAction;
-    	requestPermissions(new String[] {
-    			Manifest.permission.WRITE_EXTERNAL_STORAGE,
-    			Manifest.permission.READ_EXTERNAL_STORAGE},
-    			REQUEST_STORAGE_PERMISSION);
-
-    	return false;
-    }
-
-    /**
-     * DESCRIPTION:
-     * Called when the user responds to a runtime permission request.
-     * @see android.app.Activity#onRequestPermissionsResult(int, java.lang.String[], int[])
-     */
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
-
-    	super.onRequestPermissionsResult(requestCode, permissions, results);
-
-    	if (requestCode != REQUEST_STORAGE_PERMISSION) return;
-
-    	int action = pendingStorageAction;
-    	pendingStorageAction = PENDING_NONE;
-
-    	boolean granted = (results.length > 0) && (results[0] == PackageManager.PERMISSION_GRANTED);
-    	if (!granted) {
-    		Utilities.toast(this,getString(R.string.toast_external_storage_not_writable));
-    		return;
-    	}
-
-    	switch (action) {
-    	case PENDING_EXPORT:
-    		startExport();
-    		break;
-    	case PENDING_IMPORT_INTERNAL:
-    		showInternalStorageChooser();
-    		break;
-    	default:
-    		break;
-    	}
     }
 
     /**
@@ -1083,6 +959,7 @@ implements VehicleDialog.Listener,
 	private static final int GET_GAS_REQUEST = 1;
 	private static final int CHOOSE_IMPORT_FILE = 2;
 	private static final int ADD_BATCH_REQUEST = 3;
+	private static final int CHOOSE_EXPORT_FILE = 4;
     
     /**
      * DESCRIPTION:
@@ -1118,6 +995,14 @@ implements VehicleDialog.Listener,
         case CHOOSE_IMPORT_FILE:
         	if ((resultCode == Activity.RESULT_OK) && (intent != null) && (intent.getData() != null)) {
         		importData(intent.getData());
+        	} else {
+        		Utilities.toast(this,getString(R.string.toast_canceled));
+        	}
+        	break;
+
+        case CHOOSE_EXPORT_FILE:
+        	if ((resultCode == Activity.RESULT_OK) && (intent != null) && (intent.getData() != null)) {
+        		exportData(intent.getData());
         	} else {
         		Utilities.toast(this,getString(R.string.toast_canceled));
         	}

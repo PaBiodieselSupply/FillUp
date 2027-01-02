@@ -52,6 +52,9 @@ public class App extends Application {
     public void onCreate() {
         super.onCreate();
         mContext = this;
+
+        // keep screens clear of the system bars at targetSdk 35+ (see EdgeToEdge)
+        registerActivityLifecycleCallbacks(new EdgeToEdge());
     }
 
     /**

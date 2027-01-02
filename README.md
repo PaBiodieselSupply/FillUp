@@ -44,6 +44,10 @@ Also changed:
 + Database schema version 8: version 6 adds `Records.fuel_type` and the `Batches`
   table; 7 adds batch blend and cost; 8 adds waste oil collected.
   Existing fill-up records are migrated to Pump Diesel.
++ CSV export and import use the system file picker, so the app needs no
+  storage permission (targetSdk 36, for Google Play).
++ Privacy Policy link added to the Help & Resources menu (a Google Play
+  requirement).
 + CSV export/import extended with a `fuel_type` field. Older exports without
   that column still import and default to Pump Diesel.
 + Fixed a pre-existing data loss bug in CSV import: `String.split(",")` drops
@@ -56,13 +60,13 @@ Building
 See [BUILD.md](BUILD.md).
 
 Build platform:
-+ Gradle 8.7 / Android Gradle Plugin 8.5.2
-+ JDK 17
-+ compileSdk 34, minSdk 21, targetSdk 29
++ Gradle 8.14.3 / Android Gradle Plugin 8.13.2
++ JDK 17 or newer
++ compileSdk 36, minSdk 21, targetSdk 36 (Google Play's current requirement)
 
 Dependencies:
 + androidplot-core-0.6.0.jar  (http://www.androidplot.com)
-+ androidx.core:core (FileProvider only)
++ androidx.core:core (FileProvider, window insets)
 
 
 Copyright 2013,2014 William D. Kraemer
